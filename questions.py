@@ -2,18 +2,14 @@
 # After the applicant answers one question, the bot asks the next one.
 APPLICATION_QUESTIONS = {
     "clan_applications": [
-        "What is your in-game name?",
-        "Why would you like to join the clan?",
-        "What else should the Alliance Leaders know about your application?",
-    ],
-    "clan_transfer": [
-        "What is your in-game name, and which clan are you transferring from?",
-        "Why would you like to transfer?",
+        "With how many accounts are you applying?",
+        "What is your (main account's) in-game tag?",
+        "Do you have any questions/comments?",
     ],
     "support": [
-        "What do you need help with?",
+        "Please describe your issue in as much detail as possible, use images/videos if needed,",
     ],
     "giveaways": [
-        "Which giveaway are you asking about?",
+        "Please paste in your Supercell ID Link so that our Host can give you your prize. (This has to be done even IF you are already friends) \n If you are here for another giveaway, please ignore the instructions above.",
     ],
 }

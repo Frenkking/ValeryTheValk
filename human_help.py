@@ -6,11 +6,12 @@ from applications import get_application
 from ticket_state import (
     ensure_ticket_state,
     get_human_help_requested,
+    save_ticket_metadata,
     set_human_help_message,
     set_human_help_requested,
     take_human_help_state,
 )
-from ticketing import read_ticket_metadata
+from ticketing import ticket_metadata_for
 
 
 HUMAN_HELP_DELAY_SECONDS = 5
@@ -54,8 +55,13 @@ class HumanHelpView(discord.ui.View):
             )
             return
 
-        metadata = read_ticket_metadata(channel.topic)
+        metadata = ticket_metadata_for(channel)
         application = get_application(metadata.get("ticket_type", ""))
+        if metadata.get("human_help_stopped") == "1":
+            await interaction.response.send_message(
+                "Human Help is no longer available in this ticket.", ephemeral=True
+            )
+            return
         if (
             application is None
             or metadata.get("human_help_enabled") != "1"
@@ -86,11 +92,22 @@ class HumanHelpView(discord.ui.View):
 
         await interaction.response.defer(ephemeral=True, thinking=True)
         set_human_help_requested(channel.id, True)
+        metadata["questionnaire_enabled"] = "0"
+        metadata["human_help_stopped"] = "1"
+        save_ticket_metadata(channel.id, metadata)
         await channel.send(
             f"{staff_role.mention}, {member.mention} asked for human help.",
             allowed_mentions=discord.AllowedMentions(roles=True, users=True),
         )
-        await interaction.followup.send("Staff have been notified.", ephemeral=True)
+        if interaction.message is not None:
+            try:
+                await interaction.message.delete()
+            except discord.HTTPException:
+                pass
+        await interaction.followup.send(
+            "Staff have been notified, and the questionnaire has been stopped.",
+            ephemeral=True,
+        )
 
 
 class HumanHelpManager:
@@ -134,8 +151,11 @@ class HumanHelpManager:
                 if self.tasks.get(channel.id) is not asyncio.current_task():
                     return
 
-                metadata = read_ticket_metadata(channel.topic)
-                if metadata.get("human_help_enabled") != "1":
+                metadata = ticket_metadata_for(channel)
+                if (
+                    metadata.get("human_help_enabled") != "1"
+                    or metadata.get("human_help_stopped") == "1"
+                ):
                     self.tasks.pop(channel.id, None)
                     return
 

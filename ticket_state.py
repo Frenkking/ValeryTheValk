@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from pathlib import Path
 
@@ -17,8 +18,49 @@ def _connect() -> sqlite3.Connection:
         )
         """
     )
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ticket_metadata (
+            channel_id INTEGER PRIMARY KEY,
+            metadata_json TEXT NOT NULL
+        )
+        """
+    )
     connection.commit()
     return connection
+
+
+def save_ticket_metadata(channel_id: int, metadata: dict[str, str]) -> None:
+    connection = _connect()
+    try:
+        with connection:
+            connection.execute(
+                """
+                INSERT INTO ticket_metadata (channel_id, metadata_json)
+                VALUES (?, ?)
+                ON CONFLICT(channel_id) DO UPDATE SET metadata_json = excluded.metadata_json
+                """,
+                (channel_id, json.dumps(metadata)),
+            )
+    finally:
+        connection.close()
+
+
+def load_ticket_metadata(channel_id: int) -> dict[str, str] | None:
+    connection = _connect()
+    try:
+        row = connection.execute(
+            "SELECT metadata_json FROM ticket_metadata WHERE channel_id = ?",
+            (channel_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        metadata = json.loads(row[0])
+        if not isinstance(metadata, dict):
+            return None
+        return {str(key): str(value) for key, value in metadata.items()}
+    finally:
+        connection.close()
 
 
 def ensure_ticket_state(
@@ -138,6 +180,10 @@ def delete_ticket_state(channel_id: int) -> None:
         with connection:
             connection.execute(
                 "DELETE FROM ticket_runtime_state WHERE channel_id = ?",
+                (channel_id,),
+            )
+            connection.execute(
+                "DELETE FROM ticket_metadata WHERE channel_id = ?",
                 (channel_id,),
             )
     finally:

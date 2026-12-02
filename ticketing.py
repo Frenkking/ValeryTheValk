@@ -4,8 +4,8 @@ from pathlib import Path
 import discord
 
 from questions import APPLICATION_QUESTIONS
-from settings import MAX_OPEN_TICKETS, TICKET_CATEGORY_NAME
-from ticket_state import ensure_ticket_state
+from settings import DEFAULT_TICKET_CATEGORY_NAME, MAX_OPEN_TICKETS
+from ticket_state import ensure_ticket_state, load_ticket_metadata, save_ticket_metadata
 from ticket_messages import OPENING_MESSAGES
 
 
@@ -22,6 +22,25 @@ def read_ticket_metadata(topic: str | None) -> dict[str, str]:
         if separator:
             metadata[key] = value
     return metadata
+
+
+def ticket_metadata_for(channel: discord.TextChannel) -> dict[str, str]:
+    metadata = load_ticket_metadata(channel.id)
+    if metadata is not None:
+        return metadata
+    # Keep tickets created by older bot versions working after the upgrade.
+    return read_ticket_metadata(channel.topic)
+
+
+async def remove_ticket_topics(guild: discord.Guild) -> None:
+    """Move legacy ticket data into the database and clear its visible channel topic."""
+    for channel in guild.text_channels:
+        metadata = read_ticket_metadata(channel.topic)
+        if not metadata.get("ticket_type") or not metadata.get("ticket_owner_id"):
+            continue
+        if load_ticket_metadata(channel.id) is None:
+            save_ticket_metadata(channel.id, metadata)
+        await channel.edit(topic=None, reason="Ticket data is stored privately by the bot")
 
 
 def next_ticket_number() -> int:
@@ -74,7 +93,7 @@ async def create_ticket(
     active_tickets = [
         channel
         for channel in guild.text_channels
-        if read_ticket_metadata(channel.topic).get("ticket_owner_id") == str(member.id)
+        if ticket_metadata_for(channel).get("ticket_owner_id") == str(member.id)
     ]
     if len(active_tickets) >= MAX_OPEN_TICKETS:
         await interaction.response.send_message(
@@ -85,17 +104,25 @@ async def create_ticket(
 
     await interaction.response.defer(ephemeral=True, thinking=True)
 
-    category = discord.utils.get(guild.categories, name=TICKET_CATEGORY_NAME)
+    category_name = application.get("ticket_category", DEFAULT_TICKET_CATEGORY_NAME)
+    category = discord.utils.get(guild.categories, name=category_name)
     if category is None:
-        category = await guild.create_category(TICKET_CATEGORY_NAME)
+        category = await guild.create_category(category_name)
 
     ticket_number = next_ticket_number()
     ticket_label = f"Ticket-{ticket_number:04d}"
-    ticket_topic = (
-        f"ticket_type={application['key']};ticket_owner_id={member.id};"
-        f"ticket_number={ticket_number};question_index=0;"
-        f"human_help_enabled={int(application.get('human_help_enabled', False))}"
-    )
+    questionnaire_enabled = bool(application.get("questionnaire_enabled", True))
+    questionnaire_key = application.get("questionnaire_key", application["key"])
+    ticket_metadata = {
+        "ticket_type": application["key"],
+        "ticket_owner_id": str(member.id),
+        "ticket_number": str(ticket_number),
+        "question_index": "0",
+        "questionnaire_enabled": str(int(questionnaire_enabled)),
+        "questionnaire_key": questionnaire_key,
+        "human_help_enabled": str(int(application.get("human_help_enabled", False))),
+        "human_help_stopped": "0",
+    }
 
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
@@ -121,11 +148,11 @@ async def create_ticket(
     ticket_channel = await guild.create_text_channel(
         name=f"ticket-{ticket_number:04d}",
         category=category,
-        topic=ticket_topic,
         overwrites=overwrites,
         reason=f"{ticket_label} opened by {member} ({member.id})",
     )
     ensure_ticket_state(ticket_channel.id)
+    save_ticket_metadata(ticket_channel.id, ticket_metadata)
     opening_message = OPENING_MESSAGES.get(
         application["key"],
         "Welcome, {applicant_mention}! {staff_mention} will help you here. "
@@ -139,7 +166,21 @@ async def create_ticket(
         f"## {ticket_label} · {application['label']}\n{opening_message}",
         view=close_view,
     )
-    questions = APPLICATION_QUESTIONS.get(application["key"], [])
+    opening_image_files = []
+    for image_name in application.get("opening_images", []):
+        image_path = Path(__file__).parent / image_name
+        if image_path.is_file():
+            opening_image_files.append(discord.File(image_path))
+        else:
+            print(f"Ticket image not found: {image_path}")
+    if opening_image_files:
+        await ticket_channel.send(files=opening_image_files)
+
+    questions = (
+        APPLICATION_QUESTIONS.get(questionnaire_key, [])
+        if questionnaire_enabled
+        else []
+    )
     if questions:
         await ticket_channel.send(f"**Question 1/{len(questions)}:** {questions[0]}")
     await interaction.followup.send(

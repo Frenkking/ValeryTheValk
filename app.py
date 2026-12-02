@@ -7,8 +7,13 @@ from applications import PANELS, all_applications, get_application, get_panel
 from human_help import HumanHelpManager, HumanHelpView
 from questions import APPLICATION_QUESTIONS
 from settings import TOKEN
-from ticket_state import ensure_ticket_state, get_question_index, set_question_index
-from ticketing import read_ticket_metadata
+from ticket_state import (
+    ensure_ticket_state,
+    get_question_index,
+    save_ticket_metadata,
+    set_question_index,
+)
+from ticketing import remove_ticket_topics, ticket_metadata_for
 from ticket_views import CloseTicketView, TicketPanelView
 
 
@@ -73,10 +78,18 @@ async def ticket_panel(
         )
         return
 
+    configured_color = selected_panel.get("embed_color", "#5865F2")
+    embed_color = (
+        int(configured_color.lstrip("#"), 16)
+        if isinstance(configured_color, str)
+        else int(configured_color)
+    )
     embed = discord.Embed(
         title=selected_panel["label"],
-        description="Choose an option below to open a private ticket.",
-        color=discord.Color.blurple(),
+        description=selected_panel.get(
+            "description", "Choose an option below to open a private ticket."
+        ),
+        color=discord.Color(embed_color),
     )
     await interaction.response.send_message(
         embed=embed,
@@ -84,6 +97,7 @@ async def ticket_panel(
             selected_panel["applications"],
             selected_panel["panel_style"],
             human_help_manager,
+            selected_panel.get("dropdown_placeholder", "Choose an application"),
         ),
     )
 
@@ -91,6 +105,7 @@ async def ticket_panel(
 @client.event
 async def on_ready() -> None:
     for guild in client.guilds:
+        await remove_ticket_topics(guild)
         if guild.id in client.synced_guild_ids:
             continue
         client.tree.copy_global_to(guild=guild)
@@ -107,7 +122,7 @@ async def on_message(message: discord.Message) -> None:
         return
     lock = message_locks.setdefault(message.channel.id, asyncio.Lock())
     async with lock:
-        metadata = read_ticket_metadata(message.channel.topic)
+        metadata = ticket_metadata_for(message.channel)
         application_key = metadata.get("ticket_type")
         application = get_application(application_key or "")
         owner_id = metadata.get("ticket_owner_id")
@@ -130,19 +145,28 @@ async def on_message(message: discord.Message) -> None:
         )
 
         help_enabled = metadata.get("human_help_enabled") == "1"
-        if help_enabled:
+        help_stopped = metadata.get("human_help_stopped") == "1"
+        questionnaire_enabled = metadata.get("questionnaire_enabled", "1") == "1"
+        questionnaire_key = metadata.get("questionnaire_key", application_key)
+        questions = APPLICATION_QUESTIONS.get(questionnaire_key, [])
+        current_index = get_question_index(
+            message.channel.id, default=old_question_index
+        )
+        questionnaire_already_done = (
+            questionnaire_enabled and bool(questions) and current_index >= len(questions)
+        )
+        if help_enabled and not help_stopped:
             await human_help_manager.reset_for_message(message.channel)
+        if questionnaire_already_done and not help_stopped:
+            metadata["human_help_stopped"] = "1"
+            save_ticket_metadata(message.channel.id, metadata)
+            help_stopped = True
 
         next_question: str | None = None
         finished_questions = False
 
         is_ticket_owner = owner_id == str(message.author.id)
-        if is_ticket_owner and message.content.strip():
-            questions = APPLICATION_QUESTIONS.get(application_key, [])
-            current_index = get_question_index(
-                message.channel.id, default=old_question_index
-            )
-
+        if is_ticket_owner and message.content.strip() and questionnaire_enabled:
             if 0 <= current_index < len(questions):
                 next_index = current_index + 1
                 set_question_index(message.channel.id, next_index)
@@ -151,10 +175,14 @@ async def on_message(message: discord.Message) -> None:
                 else:
                     finished_questions = True
 
+        if finished_questions:
+            metadata["human_help_stopped"] = "1"
+            save_ticket_metadata(message.channel.id, metadata)
+
         if next_question is not None:
             await message.channel.send(
                 f"**Question {get_question_index(message.channel.id) + 1}/"
-                f"{len(APPLICATION_QUESTIONS[application_key])}:** {next_question}"
+                f"{len(APPLICATION_QUESTIONS[questionnaire_key])}:** {next_question}"
             )
         elif finished_questions:
             staff_role = (
@@ -164,10 +192,10 @@ async def on_message(message: discord.Message) -> None:
             )
             staff_notice = staff_role.mention if staff_role is not None else "staff"
             await message.channel.send(
-                f"Thanks, your answers are complete. {staff_notice} can review your application."
+                f"Thanks, your answers are complete. A staff member will be here shortly!."
             )
 
-        if help_enabled:
+        if help_enabled and not help_stopped and not finished_questions:
             await human_help_manager.schedule(message.channel)
 
 
