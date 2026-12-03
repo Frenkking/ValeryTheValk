@@ -12,6 +12,7 @@ OPENING_MESSAGES = {
     "giveaways": (
         "Welcome, {applicant_mention}! Please give us the required information, so {staff_mention} can give the prize.\n"
         "Use the button below to close and delete this ticket."
-        "Here is a step-by-step guide to find your Supercell ID. Please share he link here."
+        "\n\nHere is a step-by-step guide to find your Supercell ID. Please share the link here."
     ),
 }
+

@@ -38,7 +38,7 @@ Slash commands sync when the bot starts. Restart the bot after code or configura
 
 ## Commands
 
-- `/ping` — replies with Pong and the response time in milliseconds.
+- `/ping` — replies with Pong and Discord gateway latency in milliseconds.
 - `/ticket-panel` — administrators can post a configured panel in the current channel.
 - `/reminder` — formats the supplied duration as `DD:HH:MM`. Provide at least one of days, hours, or minutes. This command formats a duration; it does not schedule a notification.
 
@@ -101,4 +101,5 @@ Only the Giveaway application sends these images. The files need to be present i
 - `human_help.py` — Human Help button and reminder behavior.
 - `questions.py`, `ticket_messages.py` — questionnaire and opening messages.
 - `settings.py` — bot token loading and the maximum open-ticket setting.
+
 
