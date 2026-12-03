@@ -1,7 +1,5 @@
 from typing import Any
 
-from settings import PANEL_STYLE
-
 
 # Each panel can contain one or more application options.
 # Add another option inside a panel's "applications" list to show it there.
@@ -9,6 +7,7 @@ from settings import PANEL_STYLE
 # Set button_style to primary, secondary, success, or danger.
 # Set button_label inside an application to customize its panel button text.
 # Set dropdown_placeholder on a panel to customize its dropdown prompt.
+# Set panel_style on each panel to "buttons" or "dropdown".
 PANELS: list[dict[str, Any]] = [
     {
         "key": "clan_applications",
@@ -19,7 +18,7 @@ PANELS: list[dict[str, Any]] = [
         "embed_color": "#388E3C",
         "button_style": "primary",
         "dropdown_placeholder": "Choose a clan",
-        "panel_style": PANEL_STYLE,
+        "panel_style": "dropdown",
         "ticket_category": "Clan Applications",
         "human_help_enabled": True,
         "applications": [
@@ -81,6 +80,7 @@ PANELS: list[dict[str, Any]] = [
                 "key": "support",
                 "label": "Support",
                 "button_label": "Contact Support",
+                "ping_staff_on_create": False,
                 "staff_role": "Admin",
                 "questionnaire_enabled": True,
                 "questionnaire_key": "support",
@@ -166,3 +166,5 @@ def get_application(key: str) -> dict[str, Any] | None:
         (application for application in all_applications() if application["key"] == key),
         None,
     )
+
+

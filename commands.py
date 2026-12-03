@@ -34,11 +34,10 @@ def register_commands(client: Any, human_help_manager: HumanHelpManager) -> None
 
     @client.tree.command(name="ping", description="Check if the bot is online")
     async def ping(interaction: discord.Interaction) -> None:
-        response_ms = max(
-            0.0,
-            (discord.utils.utcnow() - interaction.created_at).total_seconds() * 1000,
+        latency_ms = round(client.latency * 1000)
+        await interaction.response.send_message(
+            f"Pong! Gateway latency: `{latency_ms} ms`"
         )
-        await interaction.response.send_message(f"Pong! `{response_ms:.1f} ms`")
 
     @client.tree.command(
         name="ticket-panel",
@@ -96,3 +95,4 @@ def register_commands(client: Any, human_help_manager: HumanHelpManager) -> None
                 selected_panel.get("dropdown_placeholder", "Choose an application"),
             ),
         )
+

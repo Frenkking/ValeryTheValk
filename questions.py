@@ -10,6 +10,6 @@ APPLICATION_QUESTIONS = {
         "Please describe your issue in as much detail as possible, use images/videos if needed,",
     ],
     "giveaways": [
-        "Please paste in your Supercell ID Link so that our Host can give you your prize. (This has to be done even IF you are already friends) \n If you are here for another giveaway, please ignore the instructions above.",
+        "Please paste in your Supercell ID Link so that our Host can give you your prize. \n(This has to be done even IF you are already friends). \n\nIf you are here for another giveaway, please ignore the instructions above.",
     ],
 }

@@ -159,12 +159,20 @@ async def create_ticket(
         "Use the button below to close and delete this ticket.",
     ).format(
         applicant_mention=member.mention,
-        staff_mention=staff_role.mention,
+        staff_mention=(
+            staff_role.mention
+            if application.get("ping_staff_on_create", True)
+            else discord.utils.escape_mentions(staff_role.name)
+        ),
         application_label=application["label"],
     )
     await ticket_channel.send(
         f"## {ticket_label} · {application['label']}\n{opening_message}",
         view=close_view,
+        allowed_mentions=discord.AllowedMentions(
+            users=True,
+            roles=bool(application.get("ping_staff_on_create", True)),
+        ),
     )
     opening_image_files = []
     for image_name in application.get("opening_images", []):
@@ -188,3 +196,4 @@ async def create_ticket(
         ephemeral=True,
     )
     return ticket_channel
+

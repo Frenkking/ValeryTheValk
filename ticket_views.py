@@ -2,7 +2,6 @@ import discord
 
 from applications import get_application
 from human_help import HumanHelpManager
-from settings import PANEL_STYLE
 from ticket_state import delete_ticket_state
 from ticketing import create_ticket, ticket_metadata_for
 
@@ -82,7 +81,7 @@ class TicketPanelView(discord.ui.View):
     def __init__(
         self,
         applications: list[dict[str, str]],
-        style: str = PANEL_STYLE,
+        style: str = "buttons",
         help_manager: HumanHelpManager | None = None,
         dropdown_placeholder: str = "Choose an application",
     ) -> None:
@@ -221,3 +220,4 @@ class CloseTicketView(discord.ui.View):
             view=CloseConfirmationView(channel.id, member.id),
             ephemeral=True,
         )
+
