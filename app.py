@@ -39,9 +39,36 @@ human_help_manager = HumanHelpManager()
 message_locks: dict[int, asyncio.Lock] = {}
 
 
+@client.tree.command(name="reminder", description="Format a reminder duration")
+@app_commands.describe(
+    days="Days (0-31)",
+    hours="Hours (0-23)",
+    minutes="Minutes (0-59)",
+)
+async def reminder(
+    interaction: discord.Interaction,
+    days: app_commands.Range[int, 0, 31] | None = None,
+    hours: app_commands.Range[int, 0, 23] | None = None,
+    minutes: app_commands.Range[int, 0, 59] | None = None,
+) -> None:
+    if days is None and hours is None and minutes is None:
+        await interaction.response.send_message(
+            "Provide at least one of days, hours, or minutes.", ephemeral=True
+        )
+        return
+
+    duration = f"{(days or 0):02d}:{(hours or 0):02d}:{(minutes or 0):02d}"
+    await interaction.response.send_message(
+        f"Reminder duration: `{duration}`", ephemeral=True
+    )
+
 @client.tree.command(name="ping", description="Check if the bot is online")
 async def ping(interaction: discord.Interaction) -> None:
-    await interaction.response.send_message("Pong!")
+    response_ms = max(
+        0.0,
+        (discord.utils.utcnow() - interaction.created_at).total_seconds() * 1000,
+    )
+    await interaction.response.send_message(f"Pong! `{response_ms:.1f} ms`")
 
 
 @client.tree.command(
