@@ -3,7 +3,8 @@ import asyncio
 import discord
 from discord import app_commands
 
-from applications import PANELS, all_applications, get_application, get_panel
+from applications import all_applications, get_application
+from commands import register_commands
 from human_help import HumanHelpManager, HumanHelpView
 from questions import APPLICATION_QUESTIONS
 from settings import TOKEN
@@ -36,70 +37,8 @@ class BotClient(discord.Client):
 
 client = BotClient()
 human_help_manager = HumanHelpManager()
+register_commands(client, human_help_manager)
 message_locks: dict[int, asyncio.Lock] = {}
-
-
-@client.tree.command(name="ping", description="Check if the bot is online")
-async def ping(interaction: discord.Interaction) -> None:
-    await interaction.response.send_message("Pong!")
-
-
-@client.tree.command(
-    name="ticket-panel",
-    description="Post one application panel in this channel",
-)
-@app_commands.choices(
-    panel=[
-        app_commands.Choice(name=item["label"], value=item["key"])
-        for item in PANELS
-    ]
-)
-async def ticket_panel(
-    interaction: discord.Interaction,
-    panel: app_commands.Choice[str],
-) -> None:
-    guild = interaction.guild
-    member = interaction.user
-    if guild is None or not isinstance(member, discord.Member):
-        await interaction.response.send_message(
-            "The ticket panel can only be posted in a server.", ephemeral=True
-        )
-        return
-    if not member.guild_permissions.administrator:
-        await interaction.response.send_message(
-            "Only a server administrator can post the ticket panel.", ephemeral=True
-        )
-        return
-
-    selected_panel = get_panel(panel.value)
-    if selected_panel is None:
-        await interaction.response.send_message(
-            "That panel is no longer available.", ephemeral=True
-        )
-        return
-
-    configured_color = selected_panel.get("embed_color", "#5865F2")
-    embed_color = (
-        int(configured_color.lstrip("#"), 16)
-        if isinstance(configured_color, str)
-        else int(configured_color)
-    )
-    embed = discord.Embed(
-        title=selected_panel["label"],
-        description=selected_panel.get(
-            "description", "Choose an option below to open a private ticket."
-        ),
-        color=discord.Color(embed_color),
-    )
-    await interaction.response.send_message(
-        embed=embed,
-        view=TicketPanelView(
-            selected_panel["applications"],
-            selected_panel["panel_style"],
-            human_help_manager,
-            selected_panel.get("dropdown_placeholder", "Choose an application"),
-        ),
-    )
 
 
 @client.event
@@ -192,7 +131,7 @@ async def on_message(message: discord.Message) -> None:
             )
             staff_notice = staff_role.mention if staff_role is not None else "staff"
             await message.channel.send(
-                f"Thanks, your answers are complete. A staff member will be here shortly!."
+                f"Thanks, your answers are complete. A staff member will be here shortly!"
             )
 
         if help_enabled and not help_stopped and not finished_questions:

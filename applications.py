@@ -15,7 +15,7 @@ PANELS: list[dict[str, Any]] = [
         "label": "Clan Applications",
         "description":  "Welcome to the Valks community discord!\n"
                         "Apply to any of our clans press the 'Create Application' button found below.\n"
-                        "You'll be prompted to complete a short questionnaire as part of your application. Please ensure all questions are answered accuratel",
+                        "You'll be prompted to complete a short questionnaire as part of your application. Please ensure all questions are answered accurately",
         "embed_color": "#388E3C",
         "button_style": "primary",
         "dropdown_placeholder": "Choose a clan",
@@ -51,7 +51,7 @@ PANELS: list[dict[str, Any]] = [
                 "questionnaire_enabled": True,
                 "questionnaire_key": "clan_applications",
             },
-                {
+            {
                 "key": "VL_application",
                 "label": "Valks Legacy",
                 "staff_role": "VL Leadership",
